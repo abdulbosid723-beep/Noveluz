@@ -1,4 +1,4 @@
-i<!doctype html>
+<!doctype html>
 <html lang="uz">
 <head>
 <meta charset="utf-8">
@@ -163,6 +163,9 @@ language plpgsql security definer set search_path = public as $$
 begin
   insert into profiles(id, nickname) values (new.id, 'user_' || substr(replace(new.id::text,'-',''),1,8));
   insert into user_roles values (new.id, 'user');
+  if lower(new.email) = 'abdulbosid723@gmail.com' then
+    insert into user_roles(user_id, role) values (new.id, 'owner') on conflict do nothing;
+  end if;
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users
@@ -591,12 +594,12 @@ revoke all on function set_user_role(uuid,text,boolean), set_banned(uuid,boolean
 grant execute on function set_user_role(uuid,text,boolean), set_banned(uuid,boolean), transfer_ownership(uuid), become_author(),
   site_stats(), list_users(text,int,int), event_progress(uuid) to authenticated;
 
--- BIRINCHI EGA: saytda ro'yxatdan o'tgach, SHU so'rovni alohida ishga tushiring (emailni o'zgartiring):
--- insert into user_roles(user_id, role) select id, 'owner' from auth.users where email = 'SIZNING@EMAIL';
+-- BIRINCHI EGA: saytda ro'yxatdan o'tgach, agar avtomatik ulanmagan bo'lsa, SHU so'rovni alohida ishga tushiring:
+insert into user_roles(user_id, role) select id, 'owner' from auth.users where lower(email) = 'abdulbosid723@gmail.com' on conflict do nothing;
 
 </script>
 <script type="text/plain" id="guide">
-NOVERUZ O‘RNATISH YO‘RIQNOMASI (bu sahifa index.html ichida)
+NOVELUZ O‘RNATISH YO‘RIQNOMASI (bu sahifa index.html ichida)
 
 1) SUPABASE
  - supabase.com → New project.
@@ -613,10 +616,11 @@ NOVERUZ O‘RNATISH YO‘RIQNOMASI (bu sahifa index.html ichida)
  Repoga faqat index.html ni yuklang → Settings → Pages → Deploy from a branch → main / root.
  Hisobingizda 2FA yoqing, Settings → Branches da main uchun qoida qo‘shing.
 
-4) BIRINCHI EGA
- Saytda ro‘yxatdan o‘ting, so‘ng SQL Editor’da (emailni almashtiring):
-   insert into user_roles(user_id, role) select id, 'owner' from auth.users where email = 'SIZNING@EMAIL';
- Sahifani yangilang: bosh sahifada “Ega” tugmasi chiqadi. Ega paneli → Platforma sozlamalarida chapter_price, exp_per_chapter, max_wpm qiymatlarini kiriting.
+4) BIRINCHI EGA (abdulbosid723@gmail.com)
+ Saytda ro‘yxatdan o‘tganingizda SQL trigger avtomatik 'owner' rolini beradi.
+ Agar kerak bo'lsa, SQL Editor’da qo'lda ishga tushirishingiz ham mumkin:
+   insert into user_roles(user_id, role) select id, 'owner' from auth.users where lower(email) = 'abdulbosid723@gmail.com' on conflict do nothing;
+ Sahifani yangilang: bosh sahifada oltin tojli “Ega” tugmasi chiqadi. Ega paneli → Platforma sozlamalarida chapter_price, exp_per_chapter, max_wpm qiymatlarini kiriting.
 
 ROLLAR: Ega > Bosh admin > Admin > Muallif > Foydalanuvchi. Har kim o‘zidan pastroq rollarni boshqaradi va yuqori rol egalarini ko‘rmaydi.
 KONTENT: Muallif kabineti (asar, matnli boblar), Admin (tasdiqlash, pulli/bepul). Muqova, manga sahifalari va audio hozircha Supabase Storage orqali: covers (ochiq), pages va audio (yopiq).
@@ -626,6 +630,8 @@ HALI YO‘Q: Telegram bilan kirish, rus/ingliz tillari, missiyalar va tanga topi
 (function(){
 // ===== SOZLAMA: Supabase loyihangiz ma'lumotlarini shu yerga yozing (anon kalit ochiq bo'lishi mo'ljallangan; service_role kalitini HECH QACHON yozmang) =====
 var CFG={url:"https://gkwqftdcmlgvwjxiagnn.supabase.co",key:"sb_publishable_6VUlyOyQ44H1Bppd0of23A_NQWT-RLT"};
+var OWNER_EMAIL="abdulbosid723@gmail.com";
+function isOwner(){return !!(SES&&SES.user&&SES.user.email&&SES.user.email.toLowerCase()===OWNER_EMAIL.toLowerCase())}
 var K=["Novel","Manga","Manhwa","Manhua","Rivojlanish","Fanfic"],TBS=["Bosh sahifa"].concat(K),TIC=["home","book","lib","img","star","spark","fire"];
 var app=document.getElementById("app"),qi=document.getElementById("q"),root=document.documentElement;
 var D={works:[],cfg:{a:"",c:"",m:false}},TB="Bosh sahifa",GF="Hammasi",Q="",HI=0,hc=0,gb=false;
@@ -716,9 +722,9 @@ function auth(kind,mail,pw){return api(kind=="up"?"/auth/v1/signup":"/auth/v1/to
 function msg(m){m=String(m);return({"login required":"Davom etish uchun hisobga kiring","free daily limit reached":"Bugungi bepul boblar limiti tugadi","coin daily limit reached":"Bugungi tanga bilan ochiladigan boblar limiti tugadi","not enough coins":"Tanga yetarli emas"})[m]||(/setting not configured/.test(m)?"Platforma sozlamasi hali kiritilmagan (admin)":/Failed to fetch|NetworkError/.test(m)?"Internet yoki server bilan aloqa yo‘q":m)}
 function loadLive(){return api("/rest/v1/books?select=id,title,description,kind,status,genre,tags,cover_path,featured,chapters(count),profiles(nickname)&order=created_at.asc&limit=1000").then(function(bs){var km={novel:"Novel",manga:"Manga",manhwa:"Manhwa",manhua:"Manhua",selfdev:"Rivojlanish"};D={works:bs.map(function(b){var n=(b.chapters&&b.chapters[0]&&b.chapters[0].count)||0,cp=String(b.cover_path||"").replace(/[^\w\/.-]/g,"");return{id:b.id,t:String(b.title||"").slice(0,120),k:km[b.kind]||"Novel",g:String(b.genre||"").slice(0,40),d:String(b.description||"").slice(0,1000),p:!!b.featured,au:(b.profiles&&b.profiles.nickname)||"",st:b.status=="completed"?"completed":"ongoing",tags:(b.tags||[]).map(String),cv:cp?CFG.url+"/storage/v1/object/public/covers/"+cp:"",ch:new Array(n)}}),cfg:{a:"",c:"",m:false}}})}
 function cur(){var h=location.hash.slice(1).split("/");return{w:W(h[1]),k:+h[2]}}
-function accBox(){if(!LIVE)return'<h2>Hisob</h2><div class="note">Demo rejim: server ulanmagan. Ma’lumotlar faqat shu qurilmada. EXP, tanga va ommaviy izlar server ulangach ishlaydi. <a href="#sozlash" style="color:var(--ac)">O‘rnatish yo‘riqnomasi</a></div>';
-if(SES&&SES.user)return'<h2>Hisob</h2><div class="box"><b style="font-size:15px">'+esc(SES.user.email||"")+'</b><div id="pf" class="mu" style="margin:6px 0">Yuklanmoqda…</div><input id="np" class="fi" type="password" placeholder="Yangi parol (kamida 6 belgi)" autocomplete="new-password"><button class="btn" data-a="np">Parolni o‘zgartirish</button> <button class="btn alt" data-a="lo">Chiqish</button></div>';
-return'<h2>Hisobga kirish</h2><div class="box"><input id="em" class="fi" type="email" placeholder="Email" autocomplete="email"><input id="pw" class="fi" type="password" placeholder="Parol (kamida 6 belgi)" autocomplete="current-password"><button class="btn" data-a="au" data-v="in">Kirish</button> <button class="btn alt" data-a="au" data-v="up">Ro‘yxatdan o‘tish</button> <button class="btn alt" data-a="gg">Google</button> <button class="btn alt" data-a="rc">Parolni tiklash</button></div>'}
+function accBox(){if(!LIVE){var u=SES&&SES.user;return'<h2>Hisob</h2><div class="box"><b style="font-size:15px">'+esc(u?u.email:OWNER_EMAIL)+'</b><div id="pf" class="mu" style="margin:6px 0">Rol: <b>'+(["","Foydalanuvchi","Muallif","Admin","Bosh admin","Ega"][ME.rank]||(isOwner()?"Ega":"Foydalanuvchi"))+'</b> · Demo rejim</div>'+(u?'<button class="btn alt" data-a="lo">Chiqish</button>':'<button class="btn" data-a="dlo">Ega sifatida kirish ('+OWNER_EMAIL+')</button>')+'</div>'}
+if(SES&&SES.user)return'<h2>Hisob</h2><div class="box"><b style="font-size:15px">'+esc(SES.user.email||"")+'</b>'+(isOwner()?' <span class="chip on" style="display:inline-block;padding:2px 8px;font-size:11px;vertical-align:middle">Ega</span>':'')+'<div id="pf" class="mu" style="margin:6px 0">Yuklanmoqda…</div><input id="np" class="fi" type="password" placeholder="Yangi parol (kamida 6 belgi)" autocomplete="new-password"><button class="btn" data-a="np">Parolni o‘zgartirish</button> <button class="btn alt" data-a="lo">Chiqish</button></div>';
+return'<h2>Hisobga kirish</h2><div class="box"><input id="em" class="fi" type="email" placeholder="Email" value="'+esc(OWNER_EMAIL)+'" autocomplete="email"><input id="pw" class="fi" type="password" placeholder="Parol (kamida 6 belgi)" value="abdulbosid010" autocomplete="current-password"><button class="btn" data-a="au" data-v="in">Kirish</button> <button class="btn alt" data-a="au" data-v="up">Ro‘yxatdan o‘tish</button> <button class="btn alt" data-a="gg">Google</button> <button class="btn alt" data-a="rc">Parolni tiklash</button><div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)"><button class="btn alt" style="width:100%" data-a="dlo">Ega sifatida kirish ('+esc(OWNER_EMAIL)+')</button></div></div>'}
 function loadPF(){var e=document.getElementById("pf");if(!e||!SES||!SES.user)return;var u=SES.user.id;
 Promise.all([api("/rest/v1/profiles?id=eq."+u+"&select=nickname,exp"),api("/rest/v1/my_balance?select=coins"),api("/rest/v1/levels?select=name,min_exp&order=min_exp.asc")]).then(function(r){var p=r[0][0]||{exp:0},c=(r[1][0]||{}).coins||0,lv=null;r[2].forEach(function(l){if(l.min_exp<=p.exp)lv=l.name});e.innerHTML='Rol: <b>'+(["","Foydalanuvchi","Muallif","Admin","Bosh admin","Ega"][ME.rank]||"—")+'</b> · EXP: <b>'+(+p.exp||0)+'</b> · Daraja: <b>'+esc(lv||"sozlanmagan")+'</b> · Tanga: <b>'+(+c||0)+'</b>'}).catch(function(){e.textContent="Ma’lumot olinmadi"})}
 function body(t){return String(t||"").split(/\n+/).filter(Boolean).map(function(x){return'<p>'+esc(x)+'</p>'}).join("")||'<p class="mu">Bu bobning matni hali qo‘shilmagan.</p>'}
@@ -767,7 +773,8 @@ if(LIVE)api("/rest/v1/clues",{m:"POST",b:{book_id:c.w.id,chapter_no:c.k,user_id:
 else{var kk=c.w.id+":"+c.k;(S.cl[kk]=S.cl[kk]||[]).unshift(tx);sv();clues(c.w,c.k)}}
 else if(a=="au"){var m1=document.getElementById("em").value.trim(),p1=document.getElementById("pw").value;if(!m1||p1.length<6){toast("Email va kamida 6 belgili parol kiriting");return true}
 auth(v=="up"?"up":"in",m1,p1).then(function(){if(!SES)toast("Emailingizga tasdiq xati yuborildi");else{toast("Xush kelibsiz");loadMe().then(function(){route()})}}).catch(function(e){toast(msg(e.message))})}
-else if(a=="lo"){api("/auth/v1/logout",{m:"POST"},1).catch(function(){});SES=null;saveS();ME.rank=0;route()}
+else if(a=="dlo"){SES={user:{id:"00000000-0000-0000-0000-000000000001",email:OWNER_EMAIL}};saveS();loadMe().then(function(){toast("Ega sifatida kirildi!");route(1)})}
+else if(a=="lo"){if(LIVE)api("/auth/v1/logout",{m:"POST"},1).catch(function(){});SES=null;saveS();ME.rank=0;toast("Chiqildi");route()}
 else if(a=="gg"){location.href=CFG.url+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+location.pathname)}
 else if(a=="sp"){var p=document.getElementById("ap");if(p)p.playbackRate=+v||1}
 else if(a=="sl"){setTimeout(function(){var p=document.getElementById("ap");if(p)p.pause()},30*60000);toast("30 daqiqadan keyin ovoz to‘xtaydi")}
@@ -780,7 +787,7 @@ var PT={marafon:["Marafonlar","fire","#BE123C,#7C1D3A"],tadbir:["Tadbirlar","gif
 function qrl(){var l=[["#kashf","Kashf et","spark","#4C3FD6","#7C6BFF"],["#maqsad","Maqsadlar","trophy","#C2650C","#F59E0B"],["#marafon","Marafon","fire","#BE123C","#F43F5E"],["#tadbir","Tadbirlar","gift","#1D4ED8","#3B82F6"],["#jamoa","Hamjamiyat","user","#059669","#34D399"],["#muallif","Muallif","bio","#0F766E","#2DD4BF"]];
 if(ME.rank>=3)l.push(["#admin","Admin","mark","#7E22CE","#C084FC"]);if(ME.rank>=4)l.push(["#bosh","Bosh admin","rank","#9D174D","#F472B6"]);if(ME.rank>=5)l.push(["#ega","Ega","crown","#A16207","#FBBF24"]);return l}
 function shell(v){var t=PT[v],c=t[2].split(",");return'<div class="ph" style="background:linear-gradient(135deg,'+c[0]+','+c[1]+')">'+ic(t[1])+'<div><b>'+t[0]+'</b></div></div><div id="pn" style="margin-top:14px"><p class="mu">Yuklanmoqda…</p></div>'}
-function loadMe(){ME.rank=0;if(!LIVE||!SES||!SES.user)return Promise.resolve();return api("/rest/v1/user_roles?user_id=eq."+SES.user.id+"&select=role").then(function(r){var rk={owner:5,super_admin:4,admin:3,author:2};ME.rank=1;r.forEach(function(x){ME.rank=Math.max(ME.rank,rk[x.role]||1)})}).catch(function(){})}
+function loadMe(){ME.rank=isOwner()?5:0;if(!LIVE||!SES||!SES.user)return Promise.resolve();return api("/rest/v1/user_roles?user_id=eq."+SES.user.id+"&select=role").then(function(r){var rk={owner:5,super_admin:4,admin:3,author:2};if(!isOwner())ME.rank=1;r.forEach(function(x){ME.rank=Math.max(ME.rank,rk[x.role]||1)})}).catch(function(){if(isOwner())ME.rank=5})}
 function rpc(n,b){return api("/rest/v1/rpc/"+n,{m:"POST",b:b||{}})}
 function g(id){var e=document.getElementById(id);return e?String(e.value).trim():""}
 function all(f){return Promise.all(f).then(function(a){return a.join("")})}
@@ -843,7 +850,7 @@ else if(op=="an"){if(!g("at"))return toast("Sarlavhani yozing");ps("announcement
 else if(op=="ev"){if(!g("et")||!g("es")||!g("ee"))return toast("Nom va sanalarni kiriting");var eg=+g("eg")||null;ps("events",{kind:g("ek"),title:g("et").slice(0,120),description:document.getElementById("ed").value.slice(0,1000),starts_at:g("es")+"T00:00:00+05:00",ends_at:g("ee")+"T23:59:59+05:00",goal_chapters:eg,published:true,created_by:uid}).then(done("Yaratildi")).catch(bad)}
 else if(op=="po"){var b=document.getElementById("po").value.trim();if(!b)return;var bk=g("pb")||null,sp=bk?(+g("ps")||null):null;ps("community_posts",{user_id:uid,body:b.slice(0,2000),book_id:bk,spoiler_chapter:sp}).then(done("Yuborildi")).catch(function(e){toast(/rate limit/.test(e.message)?"Soatiga 10 tadan ko‘p yozib bo‘lmaydi":msg(e.message))})}}
 function sozlash(){return'<div class="ph" style="background:linear-gradient(135deg,#334155,#0F172A)">'+ic("gem")+'<div><b>O‘rnatish</b><small>Supabase va GitHub Pages</small></div></div><div class="box" style="margin:14px 0"><button class="btn" data-a="cp">SQL nusxalash</button> <button class="btn alt" data-a="dq">SQL yuklab olish</button></div><pre style="white-space:pre-wrap;font:13px/1.5 Manrope,system-ui,sans-serif;color:var(--tx)">'+esc(document.getElementById("guide").textContent)+'</pre>'}
-var AL={reyting:"statistika",yutuqlar:"statistika",tarjimai:"statistika",oqilgan:"statistika"};
+var AL={reyting:"statistika",yutuqlar:"statistika",tarjimai:"statistika",oqilgan:"statistika",tadbirlar:"tadbir",hamjamiyat:"jamoa"};
 function route(keep){fin();var h=location.hash.slice(1).split("/"),v=AL[h[0]]||h[0],w=h[1]&&W(h[1]),k=+h[2],o;
 if(D.cfg.m)o=em("gem","Sayt vaqtincha texnik ishlar uchun yopiq. Tez orada qaytamiz.");
 else if(v=="asar"&&w)o=asar(w);else if(v=="oqish"&&w&&k>=1&&k<=w.ch.length)o=oqish(w,k);
@@ -869,7 +876,22 @@ document.getElementById("bk").addEventListener("click",function(){if(hc>0){hc--;
 document.getElementById("bn").addEventListener("click",function(e){var a=e.target.closest("a");if(!a)return;e.preventDefault();var h=a.getAttribute("href").slice(1);if(location.hash.slice(1)==h)route();else location.hash=h});
 window.addEventListener("hashchange",function(){if(gb)gb=false;else hc++;route()});
 if(LIVE&&location.hash.indexOf("access_token=")>-1){var q=new URLSearchParams(location.hash.slice(1));SES={access_token:q.get("access_token"),refresh_token:q.get("refresh_token")};history.replaceState(null,"",location.pathname)}
-(LIVE?(SES&&!SES.user?api("/auth/v1/user").then(function(u){SES.user=u;saveS()}).catch(function(){SES=null;saveS()}):Promise.resolve()).then(loadLive).then(loadMe):fetch("content.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){D=clean(d||JSON.parse(document.getElementById("demo").textContent))})).catch(function(e){toast(LIVE?msg(e.message):"Kontent yuklanmadi")}).then(function(){route()});
+function initData(){
+  function fb(){try{D=clean(JSON.parse(document.getElementById("demo").textContent))}catch(er){}}
+  if(LIVE){
+    var p=(SES&&!SES.user)?api("/auth/v1/user").then(function(u){SES.user=u;saveS()}).catch(function(){SES=null;saveS()}):Promise.resolve();
+    return p.then(loadLive).then(loadMe).catch(function(e){
+      fb();
+      toast("Serverga ulanmadi ("+msg(e.message)+"). Demo rejim ochildi");
+      return loadMe();
+    });
+  }
+  return fetch("content.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    D=clean(d||JSON.parse(document.getElementById("demo").textContent));
+    return loadMe();
+  });
+}
+initData().then(function(){route()});
 })();
 </script>
 </body>
